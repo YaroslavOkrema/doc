@@ -42,6 +42,7 @@ body {
 }
 
 .dock {
+  display: flex;
   position: fixed;
   inset: auto 0 var(--shadowSpace);
   margin: auto;
@@ -53,6 +54,39 @@ body {
   border: 1px solid var(--stroke);
   background: linear-gradient(155deg, var(--sheen), transparent 70%), var(--panel);
   box-shadow: inset 0 1px var(--edge), var(--elevation);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dock {
+    transform-origin: center bottom;
+    transition: transform 280ms cubic-bezier(.2, .95, .3, 1.12), opacity 150ms ease-out;
+  }
+
+  :root[data-hiding] .dock {
+    transform: translateY(28px) scale(.96);
+    opacity: 0;
+    transition: transform var(--exit-duration) ease-in, opacity var(--exit-duration) ease-in;
+  }
+
+  @starting-style {
+    .dock {
+      transform: translateY(28px) scale(.96);
+      opacity: 0;
+    }
+  }
+
+  .buttons img, .trash img {
+    transition: transform 180ms cubic-bezier(.2, .8, .3, 1.2);
+  }
+
+  .buttons button:hover:not(:active) img, .trash[data-active='true'] img {
+    transform: translateY(-2px) scale(1.09);
+  }
+
+  .buttons button:active img {
+    transform: scale(.93);
+    transition-duration: 80ms;
+  }
 }
 
 .dock[data-dragging='true'] {
@@ -83,18 +117,46 @@ button {
 }
 
 .buttons button {
+  position: relative;
   flex: none;
   width: var(--buttonSize);
   height: var(--buttonSize);
 }
 
+.running-dot {
+  position: absolute;
+  bottom: 0;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
 .buttons .empty { width: 100%; }
 
 .buttons [data-app-id='start']:not(:last-child) {
-  position: relative;
   margin-right: var(--dividerSpace);
 }
 
+.trash {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: var(--buttonSize);
+  margin-left: var(--dividerSpace);
+  border-radius: 7px;
+}
+
+.trash img {
+  pointer-events: none;
+}
+
+.trash[data-active='true'] {
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+}
+
+.trash::before,
 .buttons [data-app-id='start']:not(:last-child)::after {
   content: "";
   position: absolute;
@@ -104,6 +166,10 @@ button {
   border-radius: 1px;
   background: color-mix(in srgb, var(--text) 24%, transparent);
   pointer-events: none;
+}
+
+.trash::before {
+  left: calc((var(--dividerSpace) + 1px) / -2);
 }
 
 button:is(:hover, :focus-visible) {

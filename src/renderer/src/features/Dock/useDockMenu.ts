@@ -2,14 +2,17 @@ import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from
 import type { MenuAction } from '../../../../shared/ipc'
 import { menuItems } from './constants'
 
-export function useDockMenu(hasStart: boolean) {
+export function useDockMenu(hasStart: boolean, autoHide: boolean) {
   const menu = useRef<HTMLDivElement>(null)
   const [target, setTarget] = useState<string>()
   const items = menuItems.filter(({ action }) => {
     if (action === 'remove') return Boolean(target)
     if (action === 'start') return !hasStart
     return true
-  })
+  }).map(item => ({
+    ...item,
+    checked: item.action === 'autoHide' ? autoHide : undefined,
+  }))
 
   function closeMenu() {
     menu.current?.hidePopover()
@@ -31,8 +34,10 @@ export function useDockMenu(hasStart: boolean) {
     popup.showPopover()
   }
 
-  function focusFirst() {
-    if (menu.current?.matches(':popover-open')) menu.current.querySelector('button')?.focus()
+  function onToggle() {
+    const open = Boolean(menu.current?.matches(':popover-open'))
+    window.dock.menuOpen(open)
+    if (open) menu.current?.querySelector('button')?.focus()
   }
 
   function navigate(event: KeyboardEvent<HTMLDivElement>) {
@@ -56,5 +61,5 @@ export function useDockMenu(hasStart: boolean) {
     window.dock.menuAction(action, target)
   }
 
-  return { menu, openMenu, closeMenu, focusFirst, navigate, select, items }
+  return { menu, openMenu, closeMenu, onToggle, navigate, select, items }
 }

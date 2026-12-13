@@ -2,26 +2,41 @@ import { app, BrowserWindow, dialog, screen, systemPreferences } from 'electron'
 import { buttonSize, dividerSpace, panelHeight, panelInset, popupSpace, popupWidth, shadowSpace } from '../shared/layout'
 import { join } from 'node:path'
 import { channels } from '../shared/ipc'
-import { addApp, hasApp, launchApp, listApps, removeApp, restoreApps, setStartVisible } from './apps'
+import {
+  addApp, hasApp, launchApp, listApps, profile, removeApp, restoreApps, runningApps,
+  setStartVisible, toggleAutoHide,
+} from './apps'
+import { watchVisibility } from './visibility'
 
 async function createWindow() {
   await restoreApps()
-  function dockBounds() {
+  function layout() {
     const area = screen.getPrimaryDisplay().workArea
     const apps = listApps()
     const divider = apps[0] === 'start' && apps.length > 1 ? dividerSpace : 0
-    const panelWidth = Math.max(2, apps.length) * buttonSize + 2 * panelInset + divider
+    const trashWidth = buttonSize + dividerSpace
+    const panelWidth = Math.max(2, apps.length) * buttonSize + 2 * panelInset + divider + trashWidth
     const width = Math.min(area.width, panelWidth + popupWidth + 2 * shadowSpace)
     const height = panelHeight + popupSpace + shadowSpace
-    return {
+    const bounds = {
       width, height,
       x: area.x + Math.round((area.width - width) / 2),
       y: area.y + area.height - height,
     }
+    const visibleWidth = Math.min(panelWidth, width - 2 * shadowSpace)
+    const panel = {
+      x: bounds.x + Math.round((width - visibleWidth) / 2),
+      y: bounds.y + popupSpace,
+      width: visibleWidth,
+      height: panelHeight,
+    }
+    return { bounds, panel }
   }
 
+  let geometry = layout()
   const window = new BrowserWindow({
-    ...dockBounds(),
+    ...geometry.bounds,
+    show: false,
     backgroundColor: '#00000000',
     frame: false,
     transparent: true,
@@ -38,7 +53,8 @@ async function createWindow() {
   })
 
   function positionDock() {
-    window.setBounds(dockBounds())
+    geometry = layout()
+    window.setBounds(geometry.bounds)
   }
 
   positionDock()
@@ -61,7 +77,7 @@ async function createWindow() {
       return
     }
     positionDock()
-    contents.send(channels.changed, listApps())
+    contents.send(channels.changed, profile())
   }
 
   async function chooseFile() {
@@ -80,6 +96,9 @@ async function createWindow() {
   contents.ipc.on(channels.menu, (event, action: unknown, id: unknown) => {
     if (event.senderFrame !== contents.mainFrame) return
     switch (action) {
+      case 'autoHide':
+        void update(toggleAutoHide())
+        break
       case 'remove':
         if (hasApp(id)) void update(removeApp(id))
         break
@@ -93,7 +112,8 @@ async function createWindow() {
         app.quit()
     }
   })
-  contents.ipc.handle(channels.list, listApps)
+  contents.ipc.handle(channels.list, profile)
+  contents.ipc.handle(channels.running, runningApps)
   contents.ipc.handle(channels.add, (event, path: unknown) => {
     if (event.senderFrame === contents.mainFrame) return update(addApp(path))
   })
@@ -116,6 +136,7 @@ async function createWindow() {
   } else {
     await window.loadFile(join(__dirname, '../renderer/index.html'))
   }
+  watchVisibility(window, () => geometry.panel)
 }
 
 app.whenReady().then(createWindow).catch((error) => {

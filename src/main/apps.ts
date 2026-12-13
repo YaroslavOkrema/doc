@@ -5,6 +5,7 @@ import { readFile, rename, stat, writeFile } from 'node:fs/promises'
 import { basename, dirname, extname, isAbsolute, join, normalize } from 'node:path'
 import type { DockApp, DockEntry } from '../shared/ipc'
 import { openStartMenu } from './startMenu'
+import { runningPaths } from './running'
 
 export const executables = {
   explorer: join(process.env.SystemRoot ?? 'C:\\Windows', 'explorer.exe'),
@@ -14,8 +15,21 @@ export const executables = {
 
 const defaults = new Map<string, string>(Object.entries(executables))
 const files = new Map<string, string>()
+const shortcutTargets = new Map<string, string>()
 const customApps = new Map<string, DockApp>()
 let showStart = true
+export let autoHide = true
+
+export function profile() {
+  return { entries: listApps(), autoHide }
+}
+
+export function runningApps() {
+  const paths = runningPaths()
+  return Array.from(files)
+    .filter(([id, file]) => paths.has((shortcutTargets.get(id) ?? file).toLowerCase()))
+    .map(([id]) => id)
+}
 
 export function listApps(): DockEntry[] {
   const entries = Array.from(files.keys(), id => customApps.get(id) ?? id)
@@ -38,11 +52,12 @@ function includesFile(file: string) {
   return Array.from(files.values()).some(path => normalize(path).toLowerCase() === file.toLowerCase())
 }
 
-async function loadIcon(file: string) {
+async function loadIcon(id: string, file: string) {
   let source = file
   if (extname(file).toLowerCase() === '.lnk') {
     try {
       const { target, icon } = shell.readShortcutLink(file)
+      if (target) shortcutTargets.set(id, normalize(target))
       source = target || file
       // Web app shortcuts often store their own artwork outside the browser executable.
       if (icon && extname(icon).toLowerCase() === '.ico') {
@@ -61,7 +76,7 @@ async function register(file: string) {
   const name = basename(file, extname(file))
   let icon = ''
   try {
-    icon = await loadIcon(file)
+    icon = await loadIcon(id, file)
   } catch (error) {
     console.warn('Cannot load application icon', error)
   }
@@ -83,6 +98,7 @@ export async function restoreApps() {
     throw new Error('Invalid dock list')
   }
   showStart = !('showStart' in data) || data.showStart !== false
+  autoHide = !('autoHide' in data) || data.autoHide !== false
   for (const item of data.items) {
     const builtin = defaults.get(item)
     if (builtin) files.set(item, builtin)
@@ -96,9 +112,9 @@ function storedItems(exclude?: string) {
     .map(([id, path]) => defaults.has(id) ? id : path)
 }
 
-async function save(items: string[], startVisible = showStart) {
+async function save(items: string[], startVisible = showStart, hide = autoHide) {
   const temp = storage() + '.tmp'
-  await writeFile(temp, JSON.stringify({ items, showStart: startVisible }, null, 2))
+  await writeFile(temp, JSON.stringify({ items, showStart: startVisible, autoHide: hide }, null, 2))
   await rename(temp, storage())
 }
 
@@ -129,6 +145,13 @@ export function addApp(path: unknown) {
   return enqueue(() => addFile(path))
 }
 
+export function toggleAutoHide() {
+  return enqueue(async () => {
+    await save(storedItems(), showStart, !autoHide)
+    autoHide = !autoHide
+  })
+}
+
 export function setStartVisible(visible: boolean) {
   return enqueue(async () => {
     await save(storedItems(), visible)
@@ -142,6 +165,7 @@ export function removeApp(id: string) {
     if (!hasApp(id)) return
     await save(storedItems(id))
     files.delete(id)
+    shortcutTargets.delete(id)
     customApps.delete(id)
   })
 }
