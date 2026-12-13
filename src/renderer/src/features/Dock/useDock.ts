@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from 'react'
 import type { DockApp, DockEntry } from '../../../../shared/ipc'
 import { apps as defaults } from './constants'
+import { useDockMenu } from './useDockMenu'
 
 export function useDock() {
   const [entries, setEntries] = useState<DockEntry[]>([])
@@ -10,6 +11,8 @@ export function useDock() {
   const apps = entries.flatMap<DockApp>(entry =>
     typeof entry === 'string' ? defaults.filter(app => app.id === entry) : [entry]
   )
+
+  const context = useDockMenu(entries.includes('start'))
 
   const notify = useCallback((text: string) => {
     window.clearTimeout(timer.current)
@@ -39,6 +42,7 @@ export function useDock() {
   function onDragOver(event: DragEvent) {
     event.preventDefault()
     if (event.dataTransfer.types.includes('Files')) {
+      if (!dragging) context.closeMenu()
       event.dataTransfer.dropEffect = 'copy'
       setDragging(true)
     }
@@ -61,5 +65,5 @@ export function useDock() {
     }
   }
 
-  return { apps, launch, message, dragging, onDragOver, onDragLeave, onDrop }
+  return { apps, launch, message, dragging, onDragOver, onDragLeave, onDrop, context }
 }

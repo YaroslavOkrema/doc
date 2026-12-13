@@ -1,7 +1,8 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
-import { channels, type DockEntry } from '../shared/ipc'
+import { channels, type DockEntry, type MenuAction } from '../shared/ipc'
 
 const dock = {
+  menuAction: (action: MenuAction, id?: string) => ipcRenderer.send(channels.menu, action, id),
   launchApp: (id: string): Promise<boolean> => ipcRenderer.invoke(channels.launch, id),
   addFile: (file: File): Promise<void> =>
     ipcRenderer.invoke(channels.add, webUtils.getPathForFile(file)),
@@ -20,11 +21,10 @@ const dock = {
 
 contextBridge.exposeInMainWorld('dock', dock)
 
-window.addEventListener('contextmenu', event => {
-  event.preventDefault()
-  const button = event.target instanceof Element && event.target.closest('button')
-  ipcRenderer.send(channels.menu, button ? button.dataset.appId : undefined)
+ipcRenderer.on(channels.accent, (_, color: string) => {
+  document.documentElement.style.setProperty('--accent', color)
 })
+window.addEventListener('contextmenu', event => event.preventDefault())
 
 // Prevent navigation even when a file lands outside the React panel.
 window.addEventListener('dragover', event => event.preventDefault())
