@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <defs>
+    <linearGradient id="blue" x1="0" y1="0" x2="0.85" y2="1">
+      <stop stop-color="#83e4ff"/>
+      <stop offset=".52" stop-color="#40c5ff"/>
+      <stop offset="1" stop-color="#0395ed"/>
+    </linearGradient>
+    <clipPath id="corners">
+      <rect x="3" y="3" width="34" height="34" rx="2"/>
+    </clipPath>
+  </defs>
+  <path clip-path="url(#corners)" fill="url(#blue)"
+        d="M3 3h16v16H3zM21 3h16v16H21zM3 21h16v16H3zM21 21h16v16H21z"/>
+</svg>

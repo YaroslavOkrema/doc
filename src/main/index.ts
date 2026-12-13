@@ -1,12 +1,18 @@
-import { app, BrowserWindow, Menu, screen } from 'electron'
-import { spawn } from 'node:child_process'
+import { app, BrowserWindow, dialog, Menu, screen } from 'electron'
 import { join } from 'node:path'
-import { openExplorerChannel } from '../shared/ipc'
+import { channels } from '../shared/ipc'
+import { addApp, hasApp, launchApp, listApps, removeApp, restoreApps, setStartVisible } from './apps'
 
 async function createWindow() {
+  await restoreApps()
+  function dockWidth() {
+    const count = listApps().length
+    return Math.min(screen.getPrimaryDisplay().workArea.width, Math.max(184, 22 + count * 54))
+  }
+
   const window = new BrowserWindow({
-    width: 76,
-    height: 68,
+    width: dockWidth(),
+    height: 68 + 36,
     backgroundColor: '#00000000',
     frame: false,
     transparent: true,
@@ -24,25 +30,72 @@ async function createWindow() {
 
   function positionDock() {
     const { x, y, width, height } = screen.getPrimaryDisplay().workArea
-    const [dockWidth, dockHeight] = window.getSize()
-    window.setPosition(x + Math.round((width - dockWidth) / 2), y + height - dockHeight - 10)
+    const size = dockWidth()
+    window.setBounds({
+      width: size, height: 104,
+      x: x + Math.round((width - size) / 2), y: y + height - 104 - 10,
+    })
   }
 
   positionDock()
   screen.on('display-metrics-changed', positionDock)
   window.once('closed', () => screen.off('display-metrics-changed', positionDock))
 
-  const menu = Menu.buildFromTemplate([{ label: 'Вийти', click: () => app.quit() }])
-  window.webContents.on('context-menu', () => menu.popup({ window }))
+  const contents = window.webContents
+  async function update(change: Promise<string | void>) {
+    const error = await change
+    if (window.isDestroyed()) return
+    if (error) {
+      contents.send(channels.error, error)
+      return
+    }
+    positionDock()
+    contents.send(channels.changed, listApps())
+  }
+
+  async function chooseFile() {
+    try {
+      const { filePaths, canceled } = await dialog.showOpenDialog(window, {
+        properties: ['openFile'],
+        filters: [{ name: 'Програми та ярлики', extensions: ['exe', 'lnk'] }],
+      })
+      if (!canceled) await update(addApp(filePaths[0]))
+    } catch (error) {
+      console.error(error)
+      if (!window.isDestroyed()) contents.send(channels.error, 'Не вдалося вибрати файл')
+    }
+  }
+
+  contents.ipc.on(channels.menu, (event, id: unknown) => {
+    if (event.senderFrame !== contents.mainFrame) return
+    const items: Electron.MenuItemConstructorOptions[] = []
+    if (hasApp(id)) {
+      items.push({ label: 'Прибрати з дока', click: () => update(removeApp(id)) })
+    }
+    if (!hasApp('start')) {
+      items.push({ label: 'Показати «Пуск»', click: () => update(setStartVisible(true)) })
+    }
+    items.push(
+      { label: 'Додати програму…', click: chooseFile },
+      { label: 'Вийти', click: () => app.quit() },
+    )
+    Menu.buildFromTemplate(items).popup({ window })
+  })
+  contents.ipc.handle(channels.list, listApps)
+  contents.ipc.handle(channels.add, (event, path: unknown) => {
+    if (event.senderFrame === contents.mainFrame) return update(addApp(path))
+  })
   window.webContents.on('will-navigate', (event) => event.preventDefault())
   window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
-  window.webContents.ipc.on(openExplorerChannel, (event) => {
-    if (event.senderFrame !== window.webContents.mainFrame) return
-
-    const explorer = join(process.env.SystemRoot ?? 'C:\\Windows', 'explorer.exe')
-    const child = spawn(explorer, [], { stdio: 'ignore', detached: true })
-    child.once('error', (error) => console.error('Failed to launch Explorer', error))
-    child.unref()
+  window.webContents.ipc.handle(channels.launch, async (event, id: unknown) => {
+    if (event.senderFrame !== window.webContents.mainFrame) return false
+    try {
+      await launchApp(id)
+      return true
+    } catch (error) {
+      console.error('Failed to launch application', error)
+      return false
+    }
   })
 
   const devUrl = process.env.ELECTRON_RENDERER_URL

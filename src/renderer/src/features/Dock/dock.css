@@ -4,17 +4,47 @@ body {
 }
 
 .dock {
-  display: grid;
-  place-items: center;
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   box-sizing: border-box;
-  height: 100vh;
+  height: 68px;
   border: 1px solid #ffffff47;
   border-radius: 20px;
   background: linear-gradient(145deg, #374357d9, #101623e0);
   box-shadow: inset 0 1px #ffffff18;
 }
 
+.dock[data-dragging='true'] {
+  border-color: #9bddff;
+  box-shadow: inset 0 0 0 2px #76caff, inset 0 0 22px #308bdc88;
+}
+
+.buttons {
+  display: flex;
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+.error {
+  max-width: calc(100% - 18px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  position: absolute;
+  bottom: calc(100% + 6px);
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: #48212a;
+  color: white;
+  font: 12px 'Segoe UI', sans-serif;
+  white-space: nowrap;
+}
+
 .dock button {
+  flex: none;
+  color: white;
   display: grid;
   place-items: center;
   width: 54px;
