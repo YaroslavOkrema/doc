@@ -1,3 +1,5 @@
 import { createRoot } from 'react-dom/client'
 
-createRoot(document.getElementById('root')!).render(<main>Dock стартував</main>)
+import { Dock } from './features/Dock'
+
+createRoot(document.getElementById('root')!).render(<Dock />)

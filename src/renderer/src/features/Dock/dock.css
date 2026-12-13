@@ -1,0 +1,45 @@
+body {
+  margin: 0;
+  user-select: none;
+}
+
+.dock {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  height: 100vh;
+  border: 1px solid #ffffff47;
+  border-radius: 20px;
+  background: linear-gradient(145deg, #374357d9, #101623e0);
+  box-shadow: inset 0 1px #ffffff18;
+}
+
+.dock button {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border: 0;
+  border-radius: 14px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.dock button:is(:hover, :focus-visible) {
+  background: #ffffff16;
+  outline-color: #9bdcff;
+}
+
+.dock img {
+  width: 40px;
+  filter: drop-shadow(0 2px 2px #0004);
+  transition: transform 150ms ease-out;
+}
+
+.dock button:is(:hover, :focus-visible) img {
+  transform: scale(1.13);
+}
+
+.dock button:active img {
+  transform: scale(.96);
+}
